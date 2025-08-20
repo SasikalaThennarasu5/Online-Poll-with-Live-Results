@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row">
+  <!-- Voting Panel -->
+  <div class="col-md-6">
+    <div class="card shadow mb-3">
+      <div class="card-header">{{ poll.question }}</div>
+      <div class="list-group list-group-flush" id="options">
+        {% for o in poll.options %}
+          <button class="list-group-item list-group-item-action optBtn" data-opt="{{ o }}">{{ o }}</button>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Results Panel -->
+  <div class="col-md-6">
+    <div class="card shadow">
+      <div class="card-header">Live Results</div>
+      <div class="card-body">
+        <canvas id="chart" height="220"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const ctx = document.getElementById('chart');
+let chart;
+
+// Load poll results
+async function loadResults() {
+  const res = await fetch('/api/poll/results');
+  const data = await res.json();
+  const labels = Object.keys(data);
+  const values = Object.values(data);
+
+  if (!chart) {
+    chart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Votes',
+          data: values,
+          backgroundColor: 'rgba(54, 162, 235, 0.6)'
+        }]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { precision: 0 }
+          }
+        }
+      }
+    });
+  } else {
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = values;
+    chart.update();
+  }
+}
+
+// Handle vote click
+document.querySelectorAll('.optBtn').forEach(btn =>
+  btn.addEventListener('click', async () => {
+    const option = btn.getAttribute('data-opt');
+    await fetch('/api/poll/vote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ option })
+    });
+    loadResults();
+  })
+);
+
+// Initial load
+loadResults();
+</script>
+{% endblock %}
